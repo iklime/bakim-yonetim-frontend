@@ -1,47 +1,73 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import MainLayout from './components/MainLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
-import { useAuth } from './context/AuthContext';
+import JobRequestsPage from './pages/JobRequestsPage';
+import StockListPage from './pages/StockListPage';
+import PeriodicChecks from './pages/PeriodicChecks';
 import EquipmentListPage from './pages/EquipmentListPage';
 import EquipmentDetailPage from './pages/EquipmentDetailPage';
-import BreakdownListPage from './pages/BreakdownListPage';
-import StockListPage from './pages/StockListPage';
-import PredictionPage from './pages/PredictionPage';
+import QrScannerPage from './pages/QrScannerPage';
+import AdminPanelPage from './pages/AdminPanelPage';
+import ReportsPage from './pages/ReportsPage';
+import MaintenanceRecordsPage from './pages/MaintenanceRecordsPage';
 
-function App() {
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+
+// Korumalı Rota (Protected Route) Bileşeni
+const ProtectedRoute = ({ children }) => {
+  const { user } = useAuth();
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+};
+
+// Admin'e özel rota — ADMIN değilse dashboard'a at
+const AdminRoute = ({ children }) => {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.role !== 'ADMIN') return <Navigate to="/dashboard" replace />;
+  return children;
+};
+
+
+function AppRoutes() {
   const { user } = useAuth();
 
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route
-          path="/dashboard"
-          element={user ? <DashboardPage /> : <Navigate to="/login" />}
-        />
-        <Route path="/" element={<Navigate to={user ? '/dashboard' : '/login'} />} />
-        <Route
-          path="/equipment"
-          element={user ? <EquipmentListPage /> : <Navigate to="/login" />}
-        />
-        <Route
-          path="/equipment/:id"
-          element={user ? <EquipmentDetailPage /> : <Navigate to="/login" />}
-        />
-        <Route
-          path="/breakdowns"
-          element={user ? <BreakdownListPage /> : <Navigate to="/login" />}
-        />
-        <Route
-          path="/stock"
-          element={user ? <StockListPage /> : <Navigate to="/login" />}
-        />
-        <Route
-          path="/predictions"
-          element={user ? <PredictionPage /> : <Navigate to="/login" />}
-        />
-      </Routes>
-    </BrowserRouter>
+    <Routes>
+      <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/dashboard" replace />} />
+      
+      {/* KORUMALI ROTALAR */}
+      <Route element={<ProtectedRoute><MainLayout /></ProtectedRoute>}>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/job-requests" element={<JobRequestsPage />} />
+        <Route path="/breakdown-create" element={<JobRequestsPage />} />
+        <Route path="/stock" element={<StockListPage />} />
+        <Route path="/periodic" element={<PeriodicChecks />} />
+        <Route path="/equipment" element={<EquipmentListPage />} />
+        <Route path="/equipment/:id" element={<EquipmentDetailPage />} />
+        <Route path="/qr-scanner" element={<QrScannerPage />} />
+        <Route path="/admin" element={<AdminRoute><AdminPanelPage /></AdminRoute>} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/maintenance-records" element={<MaintenanceRecordsPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+function App() {
+  return (
+    <Router>
+      <ThemeProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </ThemeProvider>
+    </Router>
   );
 }
 

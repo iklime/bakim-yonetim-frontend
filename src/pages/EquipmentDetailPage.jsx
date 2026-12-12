@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import Navbar from '../components/Navbar';
 import api from '../services/api';
+import { ArrowLeft, Cpu, MapPin, Calendar, QrCode, Wrench, AlertTriangle, ShieldCheck, Download } from 'lucide-react';
 
 function EquipmentDetailPage() {
   const { id } = useParams();
@@ -15,17 +15,33 @@ function EquipmentDetailPage() {
   useEffect(() => {
     const veriGetir = async () => {
       try {
-        const [eqRes, maintRes, breakRes] = await Promise.all([
+        const [eqRes, maintRes, breakRes] = await Promise.allSettled([
           api.get(`/equipment/${id}`),
           api.get('/maintenance-records'),
           api.get('/breakdown-reports'),
         ]);
 
-        setEquipment(eqRes.data);
-        setMaintenanceRecords(maintRes.data.filter(m => m.equipment?.id === Number(id)));
-        setBreakdowns(breakRes.data.filter(b => b.equipment?.id === Number(id)));
+        if (eqRes.status === 'fulfilled' && eqRes.value.data) {
+          setEquipment(eqRes.value.data);
+        } else {
+          setEquipment(null);
+        }
+
+        if (maintRes.status === 'fulfilled' && maintRes.value.data) {
+          setMaintenanceRecords(maintRes.value.data.filter(m => m.equipment?.id === Number(id)));
+        } else {
+          setMaintenanceRecords([]);
+        }
+
+        if (breakRes.status === 'fulfilled' && breakRes.value.data) {
+          setBreakdowns(breakRes.value.data.filter(b => b.equipment?.id === Number(id)));
+        } else {
+          setBreakdowns([]);
+        }
+
+
       } catch (err) {
-        console.error('Detay çekilirken hata:', err);
+        console.warn('Detay çekilirken hata:', err);
       } finally {
         setYukleniyor(false);
       }
@@ -33,218 +49,183 @@ function EquipmentDetailPage() {
     veriGetir();
   }, [id]);
 
-  const durumRenk = (durum) => {
+  const getStatusBadge = (durum) => {
     switch (durum) {
-      case 'AKTIF': return '#4ade80';
-      case 'BAKIMDA': return '#fbbf24';
-      case 'ARIZALI': return '#f87171';
-      case 'DEVRE_DISI': return '#64748b';
-      default: return '#8291ab';
+      case 'AKTIF': return <span className="px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-full text-xs font-bold">🟢 AKTİF</span>;
+      case 'BAKIMDA': return <span className="px-3 py-1 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-full text-xs font-bold">🟡 BAKIMDA</span>;
+      case 'ARIZALI': return <span className="px-3 py-1 bg-rose-500/10 text-rose-400 border border-rose-500/20 rounded-full text-xs font-bold">🔴 ARIZALI</span>;
+      default: return <span className="px-3 py-1 bg-slate-800 text-slate-400 rounded-full text-xs font-bold">{durum}</span>;
     }
   };
 
   if (yukleniyor) {
-    return (
-      <div style={styles.page}>
-        <Navbar />
-        <div style={styles.content}><p style={styles.loadingText}>Yükleniyor...</p></div>
-      </div>
-    );
+    return <div className="text-slate-500 text-sm p-8">Ekipman detayları yükleniyor...</div>;
   }
 
   if (!equipment) {
     return (
-      <div style={styles.page}>
-        <Navbar />
-        <div style={styles.content}><p style={styles.loadingText}>Ekipman bulunamadı.</p></div>
+      <div className="space-y-6 animate-in fade-in duration-500 p-8">
+        <button onClick={() => navigate('/equipment')} className="flex items-center space-x-2 text-slate-400 hover:text-white transition-colors text-sm font-medium mb-4">
+          <ArrowLeft size={18} /><span>Tüm Ekipmanlara Dön</span>
+        </button>
+        <div className="text-rose-400 text-sm font-bold bg-rose-500/10 border border-rose-500/20 p-4 rounded-xl">
+          Ekipman bulunamadı veya yüklenirken bir hata oluştu.
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={styles.page}>
-      <Navbar />
-      <div style={styles.content}>
-        <button onClick={() => navigate('/equipment')} style={styles.backBtn}>← Ekipmanlara Dön</button>
+    <div className="space-y-6 animate-in fade-in duration-500">
+      
+      {/* Üst Geri Butonu */}
+      <button 
+        onClick={() => navigate('/equipment')} 
+        className="flex items-center space-x-2 text-slate-400 hover:text-white transition-colors text-sm font-medium"
+      >
+        <ArrowLeft size={18} />
+        <span>Tüm Ekipmanlara Dön</span>
+      </button>
 
-        <div style={styles.headerCard}>
-          <div style={styles.headerTop}>
-            <h2 style={styles.name}>{equipment.ad}</h2>
-            <span style={{ ...styles.badge, color: durumRenk(equipment.durum), borderColor: durumRenk(equipment.durum) }}>
-              {equipment.durum}
-            </span>
+      {/* Makine Ana Kartı ve QR Kod Yan Yana */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Sol Alan: Makine Detay Bilgileri */}
+        <div className="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-2xl p-6 backdrop-blur-xl space-y-6">
+          <div className="flex justify-between items-start border-b border-slate-800 pb-4">
+            <div>
+              <span className="font-mono text-xs text-blue-400 font-bold">EKİPMAN ID: #{equipment.id}</span>
+              <h2 className="text-2xl font-bold text-white mt-1">{equipment.ad}</h2>
+              {equipment.makineNumarasi && (
+                <span className="inline-block mt-2 text-xs bg-slate-800 text-slate-300 px-2 py-1 rounded-md font-mono border border-slate-700">{equipment.makineNumarasi}</span>
+              )}
+            </div>
+            {getStatusBadge(equipment.durum)}
           </div>
-          <div style={styles.infoGrid}>
-            <div>
-              <span style={styles.infoLabel}>Tip</span>
-              <span style={styles.infoValue}>{equipment.tip || '—'}</span>
+
+          {equipment.isPeriodicTimeCame && (
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 flex items-start space-x-3">
+              <AlertTriangle className="text-amber-500 shrink-0" size={20} />
+              <div>
+                <h4 className="text-sm font-bold text-amber-400">Periyodik Bakım Zamanı Geldi!</h4>
+                <p className="text-xs text-amber-500/80 mt-1">Bu makinenin periyodik bakım tarihi gelmiştir veya geçmiştir. (Kalan Gün: <span className="font-mono font-bold">{equipment.periodDayLeft}</span>)</p>
+              </div>
             </div>
-            <div>
-              <span style={styles.infoLabel}>Konum</span>
-              <span style={styles.infoValue}>{equipment.konum || '—'}</span>
+          )}
+
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="bg-slate-950 border border-slate-800/80 p-4 rounded-xl">
+              <span className="block text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1">Makine Tipi</span>
+              <span className="text-sm font-bold text-slate-200">{equipment.tip || '—'}</span>
             </div>
-            <div>
-              <span style={styles.infoLabel}>Kurulum Tarihi</span>
-              <span style={styles.infoValue}>{equipment.kurulumTarihi || '—'}</span>
+            <div className="bg-slate-950 border border-slate-800/80 p-4 rounded-xl">
+              <span className="block text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1">Tesis & Departman</span>
+              <span className="text-sm font-bold text-slate-200 truncate block" title={`${equipment.factoryEntity?.ad || '—'} / ${equipment.department?.ad || '—'}`}>
+                {equipment.factoryEntity?.ad || '—'} / {equipment.department?.ad || '—'}
+              </span>
             </div>
-            <div>
-              <span style={styles.infoLabel}>Son Bakım</span>
-              <span style={styles.infoValue}>{equipment.sonBakimTarihi || '—'}</span>
+            <div className="bg-slate-950 border border-slate-800/80 p-4 rounded-xl">
+              <span className="block text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1">Fabrika Konumu</span>
+              <span className="text-sm font-bold text-slate-200">{equipment.konum || '—'}</span>
+            </div>
+            <div className="bg-slate-950 border border-slate-800/80 p-4 rounded-xl">
+              <span className="block text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1">Kurulum Tarihi</span>
+              <span className="text-sm font-mono text-slate-300">{equipment.kurulumTarihi || '—'}</span>
+            </div>
+            <div className="bg-slate-950 border border-slate-800/80 p-4 rounded-xl">
+              <span className="block text-[10px] text-slate-500 font-bold uppercase tracking-wider mb-1">Son Bakım Zamanı</span>
+              <span className="text-sm font-mono text-slate-300">{equipment.sonBakimTarihi || '—'}</span>
             </div>
           </div>
+
+
         </div>
 
-        <p style={styles.sectionTitle}>Açık / Geçmiş Arızalar ({breakdowns.length})</p>
-        {breakdowns.length === 0 ? (
-          <p style={styles.emptyText}>Bu ekipmana ait arıza kaydı yok.</p>
-        ) : (
-          <div style={styles.list}>
-            {breakdowns.map((b) => (
-              <div key={b.id} style={styles.smallCard}>
-                <div style={styles.smallCardTop}>
-                  <span style={styles.smallCardTitle}>{b.aciklama}</span>
-                  <span style={styles.smallBadge}>{b.durum}</span>
-                </div>
-                <span style={styles.smallCardMeta}>Öncelik: {b.oncelik}</span>
-              </div>
-            ))}
+        {/* Sağ Alan: Spring Boot QR Kod Kartı */}
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 backdrop-blur-xl flex flex-col justify-center items-center text-center space-y-4">
+          <div className="flex items-center space-x-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+            <QrCode size={16} className="text-blue-400" />
+            <span>Otomatik Üretilen QR Kod</span>
           </div>
-        )}
 
-        <p style={styles.sectionTitle}>Bakım Geçmişi ({maintenanceRecords.length})</p>
-        {maintenanceRecords.length === 0 ? (
-          <p style={styles.emptyText}>Bu ekipmana ait bakım kaydı yok.</p>
-        ) : (
-          <div style={styles.list}>
-            {maintenanceRecords.map((m) => (
-              <div key={m.id} style={styles.smallCard}>
-                <div style={styles.smallCardTop}>
-                  <span style={styles.smallCardTitle}>{m.tip}</span>
-                  <span style={styles.smallCardMeta}>{m.tarih?.split('T')[0]}</span>
-                </div>
-                <span style={styles.smallCardMeta}>{m.aciklama}</span>
-              </div>
-            ))}
+          <div className="bg-white p-4 rounded-2xl shadow-inner border border-slate-700">
+            <img 
+              src={`http://localhost:8080/api/equipment/${equipment.id}/qr-code`} 
+              alt="Makine QR Kodu"
+              className="w-44 h-44 mx-auto"
+              onError={(e) => {
+                e.target.onerror = null;
+                e.target.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=http://localhost:5173/breakdown-create?equipmentId=${equipment.id}`;
+              }}
+            />
           </div>
-        )}
+
+          <p className="text-xs text-slate-400">
+            Bu QR kodu yazdırıp makine üzerine yapıştırabilirsiniz. Mobil kamera ile okutulduğunda doğrudan bu makinenin arıza bildirimi açılır.
+          </p>
+        </div>
+
       </div>
+
+      {/* Alt Sekmeler: Arıza Kayıtları ve Bakım Geçmişi */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        {/* Arıza Kayıtları */}
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 backdrop-blur-xl space-y-4">
+          <h3 className="text-base font-bold text-white flex items-center space-x-2">
+            <AlertTriangle size={18} className="text-rose-400" />
+            <span>Arıza Kayıtları ({breakdowns.length})</span>
+          </h3>
+
+          {breakdowns.length === 0 ? (
+            <p className="text-slate-500 text-xs py-4">Bu ekipmana ait henüz arıza kaydı yok.</p>
+          ) : (
+            <div className="space-y-3">
+              {breakdowns.map(b => (
+                <div key={b.id} className="bg-slate-950 border border-slate-800/80 p-4 rounded-xl flex justify-between items-center">
+                  <div>
+                    <span className="font-semibold text-white text-sm">{b.konu}</span>
+                    <p className="text-xs text-slate-400 mt-1 max-w-sm truncate">{b.aciklama}</p>
+                    <span className="block text-[10px] text-slate-500 mt-1 font-mono">Öncelik: {b.oncelik || 'YÜKSEK'} | Bildiren: {b.bildiren?.adSoyad || '—'}</span>
+                  </div>
+                  <span className="px-2.5 py-1 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-md text-xs font-bold">
+                    {b.durum}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Periyodik Bakım Geçmişi */}
+        <div className="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 backdrop-blur-xl space-y-4">
+          <h3 className="text-base font-bold text-white flex items-center space-x-2">
+            <Wrench size={18} className="text-emerald-400" />
+            <span>Bakım Geçmişi ({maintenanceRecords.length})</span>
+          </h3>
+
+          {maintenanceRecords.length === 0 ? (
+            <p className="text-slate-500 text-xs py-4">Bu ekipmana ait tamamlanan bakım kaydı yok.</p>
+          ) : (
+            <div className="space-y-3">
+              {maintenanceRecords.map(m => (
+                <div key={m.id} className="bg-slate-950 border border-slate-800/80 p-4 rounded-xl">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="font-semibold text-white text-sm">{m.tip}</span>
+                    <span className="text-xs font-mono text-slate-400">{m.tarih ? new Date(m.tarih).toLocaleDateString('tr-TR') : '—'}</span>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed mb-2">{m.aciklama}</p>
+                  <p className="text-[10px] text-slate-500 font-bold">Teknisyen: <span className="text-slate-300 font-normal">{m.teknisyen?.adSoyad || 'Bilinmiyor'}</span></p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+      </div>
+
     </div>
   );
 }
 
-const styles = {
-  page: {
-    minHeight: '100vh',
-    backgroundColor: '#0b1120',
-    fontFamily: "'Inter', sans-serif",
-  },
-  content: {
-    padding: '24px 18px',
-  },
-  loadingText: {
-    color: '#64748b',
-    fontSize: '14px',
-  },
-  backBtn: {
-    background: 'none',
-    border: 'none',
-    color: '#38bdf8',
-    fontSize: '13px',
-    cursor: 'pointer',
-    padding: 0,
-    marginBottom: '16px',
-  },
-  headerCard: {
-    backgroundColor: '#131b2e',
-    border: '1px solid #1e293f',
-    borderRadius: '14px',
-    padding: '18px',
-    marginBottom: '24px',
-  },
-  headerTop: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '16px',
-  },
-  name: {
-    fontSize: '19px',
-    fontWeight: '700',
-    color: '#f1f5f9',
-    margin: 0,
-  },
-  badge: {
-    fontSize: '10px',
-    fontWeight: '700',
-    letterSpacing: '0.5px',
-    padding: '3px 8px',
-    borderRadius: '20px',
-    border: '1px solid',
-  },
-  infoGrid: {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '14px',
-  },
-  infoLabel: {
-    display: 'block',
-    fontSize: '11px',
-    color: '#64748b',
-    marginBottom: '3px',
-  },
-  infoValue: {
-    display: 'block',
-    fontSize: '14px',
-    color: '#e2e8f0',
-    fontWeight: '500',
-  },
-  sectionTitle: {
-    fontSize: '13px',
-    fontWeight: '700',
-    color: '#8291ab',
-    letterSpacing: '0.5px',
-    marginBottom: '10px',
-    marginTop: '4px',
-  },
-  emptyText: {
-    color: '#64748b',
-    fontSize: '13px',
-    marginBottom: '20px',
-  },
-  list: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-    marginBottom: '20px',
-  },
-  smallCard: {
-    backgroundColor: '#131b2e',
-    border: '1px solid #1e293f',
-    borderRadius: '10px',
-    padding: '12px 14px',
-  },
-  smallCardTop: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '4px',
-  },
-  smallCardTitle: {
-    fontSize: '13px',
-    fontWeight: '600',
-    color: '#e2e8f0',
-  },
-  smallBadge: {
-    fontSize: '10px',
-    color: '#8291ab',
-    backgroundColor: '#1b2440',
-    padding: '2px 8px',
-    borderRadius: '10px',
-  },
-  smallCardMeta: {
-    fontSize: '12px',
-    color: '#8291ab',
-  },
-};
-
-export default EquipmentDetailPage;
+export default EquipmentDetailPage;
