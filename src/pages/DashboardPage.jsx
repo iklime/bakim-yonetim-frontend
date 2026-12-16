@@ -187,8 +187,7 @@ const DashboardPage = () => {
 
       {/* Üst Başlık */}
       <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Kestirimci Bakım &amp; Komuta Merkezi (IoT Simülasyonu)</h2>
-        <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Endüstri 4.0 Standartlarında Sensör Verisi Simülasyonu (NASA C-MAPSS Altyapılı TensorFlow LSTM &amp; GRU Modelleri)</p>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Bakım Yönetim Sistemi</h2>
       </div>
 
       {/* Özet Kartlar */}
@@ -213,18 +212,6 @@ const DashboardPage = () => {
             <h3 className="text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-widest">Yüksek Riskli Makineler</h3>
           </div>
           <div className="text-4xl font-extrabold text-slate-800 dark:text-white">{summary ? summary.yuksekRiskliMakineSayisi : 0}</div>
-        </div>
-      </div>
-
-      {/* Sensör Simülasyonu Uyarısı */}
-      <div className="p-4 bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-100 dark:border-indigo-500/20 rounded-xl text-indigo-700 dark:text-indigo-300 text-xs font-medium flex items-start space-x-3">
-        <span className="text-xl">ℹ️</span>
-        <div className="space-y-1">
-          <p><strong className="text-indigo-900 dark:text-white">Akademik Not (NASA C-MAPSS Simülasyonu):</strong> Makine Öğrenmesi (ML) modeli, uçak motoru (Turbofan) arıza tahminleri için kullanılan efsanevi NASA C-MAPSS veri seti ile eğitilmiştir.</p>
-          <p className="text-slate-600 dark:text-slate-400">Tekstil veya endüstriyel makinelerde gerçek sensör verisi (IoT) olmadığı için, bu ekranda <strong>Sıcaklık, Dönüş Hızı, Tork ve Aşınma</strong> değerleri, NASA veri setine map edilerek (uyarlanarak) canlı bir "Kestirimci Bakım" senaryosu simüle edilmektedir.</p>
-          {isMockData && (
-             <p className="text-amber-600 dark:text-amber-400 mt-2">⚠️ <strong>Bağlantı Hatası:</strong> Python ML servisi (localhost:8000) şu an çalışmıyor. Gösterilen sonuçlar örnek demo sonuçlarıdır.</p>
-          )}
         </div>
       </div>
 
@@ -281,7 +268,7 @@ const DashboardPage = () => {
             className="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold py-3.5 rounded-xl transition-all flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/20"
           >
             {analyzing ? <Loader2 className="animate-spin" size={18} /> : <Play size={18} />}
-            <span>{analyzing ? 'LSTM / GRU Modeli Çalıştırılıyor...' : 'Kalan Ömür (RUL) Analizini Başlat'}</span>
+            <span>{analyzing ? 'LSTM / GRU Modeli Çalıştırılıyor...' : 'Analizi Başlat'}</span>
           </button>
         </div>
 
@@ -335,9 +322,15 @@ const DashboardPage = () => {
                 </div>
               </div>
 
-              <div className="p-4 bg-indigo-50 dark:bg-indigo-600/10 border border-indigo-200 dark:border-indigo-500/20 rounded-xl text-indigo-800 dark:text-indigo-200 text-xs leading-relaxed font-medium">
-                💡 <strong className="text-indigo-900 dark:text-white">AI Bakım Tavsiyesi:</strong> {predictionResult.recommendation}
-              </div>
+              {predictionResult.riskLevel === 'KRİTİK' && (
+                <Link
+                  to={`/job-requests?equipmentId=${predictionResult.machineId}`}
+                  className="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-3 rounded-xl transition-all flex items-center justify-center space-x-2 shadow-lg shadow-rose-600/20"
+                >
+                  <AlertTriangle size={18} />
+                  <span>Arıza Kaydı Oluştur</span>
+                </Link>
+              )}
             </div>
           ) : (
             <div className="flex flex-col items-center justify-center text-slate-500 py-12">

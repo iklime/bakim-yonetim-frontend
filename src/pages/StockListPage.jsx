@@ -181,8 +181,22 @@ const StockListPage = () => {
     }
   };
 
-  const handleDownloadExcel = () => {
-    window.open('http://localhost:8080/api/reports/stok/excel', '_blank');
+  // window.open JWT göndermediği için backend boş 403 dönüyordu.
+  // Dosyayı token ile (axiosInstance) blob olarak indirip tarayıcıya kaydettiriyoruz.
+  const handleDownloadExcel = async () => {
+    try {
+      const res = await axiosInstance.get('/reports/stok/excel', { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `Stok_Raporu_${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      showToast('Excel indirilemedi. Oturumunuzu kontrol edin.', 'error');
+    }
   };
 
   const handleHistoryClick = async (item) => {
