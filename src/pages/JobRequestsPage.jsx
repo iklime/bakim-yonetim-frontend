@@ -143,42 +143,53 @@ const JobRequestsPage = () => {
   });
 
   // ─── ROL BAZLI AKSİYON BUTONU LOJİĞİ ───────────────────────────────────
-  // Her iş isteği için mevcut kullanıcının yapabileceği aksiyonları döndürür
+  // Her iş isteği için mevcut kullanıcının yapabileceği aksiyonları döndürür.
+  // Rol kuralları (backend'deki kontrollerle birebir aynı):
+  //   SEF       → BEKLEMEDE: ilk onay / red
+  //   YONETICI  → SEF_ONAYLADI: ikinci onay / red
+  //   TEKNISYEN → YONETICI_ONAYLADI: "Üstüme Al";  BAKIMDA: "Bakımı Tamamla" (+ stoktan düşüm)
+  //   OPERATOR  → ISTEK_SAHIBI_ONAY_BEKLIYOR: tamamlanan işi onayla / geri gönder
+  //   ADMIN     → sistem kilitlenmesin diye her aşamada işlem yapabilir
   const getActions = (item) => {
     const actions = [];
-    const isAdmin = userRole === 'ADMIN' || userRole === 'ROLE_ADMIN';
+    const role = String(userRole).replace(/^ROLE_/, '');
+    const isAdmin = role === 'ADMIN';
+    const sameDept = item.departmentId != null && item.departmentId === currentUser?.departmentId;
 
     switch (item.durum) {
       case 'BEKLEMEDE':
-        // Şef onayla/reddet (veya admin)
-        const isSefInDept = (userRole === 'SEF' || userRole === 'ROLE_SEF') && item.departmentId === currentUser?.departmentId;
-        if (isAdmin || item.sefId === userId || isSefInDept) {
-          actions.push({ type: 'approve', label: 'Onayla', icon: <ThumbsUp size={14}/>, color: 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30' });
+        if (isAdmin || (role === 'SEF' && (item.sefId === userId || sameDept))) {
+          actions.push({ type: 'approve', label: 'İlk Onay', icon: <ThumbsUp size={14}/>, color: 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30' });
           actions.push({ type: 'reject',  label: 'Reddet', icon: <ThumbsDown size={14}/>, color: 'bg-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white border border-rose-500/30' });
         }
         break;
 
       case 'SEF_ONAYLADI':
-        // Yönetici onayla/reddet
-        const isYoneticiInDept = (userRole === 'YONETICI' || userRole === 'ROLE_YONETICI') && item.departmentId === currentUser?.departmentId;
-        if (isAdmin || item.yoneticiId === userId || isYoneticiInDept) {
-          actions.push({ type: 'approve', label: 'Onayla (Bakıma Al)', icon: <ShieldCheck size={14}/>, color: 'bg-blue-500/20 text-blue-400 hover:bg-blue-500 hover:text-white border border-blue-500/30' });
+        if (isAdmin || (role === 'YONETICI' && (item.yoneticiId === userId || sameDept))) {
+          actions.push({ type: 'approve', label: 'İkinci Onay', icon: <ShieldCheck size={14}/>, color: 'bg-blue-500/20 text-blue-400 hover:bg-blue-500 hover:text-white border border-blue-500/30' });
           actions.push({ type: 'reject',  label: 'Reddet', icon: <ThumbsDown size={14}/>, color: 'bg-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white border border-rose-500/30' });
+        }
+        break;
+
+      case 'YONETICI_ONAYLADI':
+        // Talep açılırken belirli bir teknisyen seçildiyse işi yalnızca o alabilir
+        if (isAdmin || (role === 'TEKNISYEN' && (item.bakimGorevlisiId == null || item.bakimGorevlisiId === userId))) {
+          actions.push({ type: 'take', label: '🙋 Üstüme Al', icon: null, color: 'bg-amber-500/20 text-amber-500 hover:bg-amber-500 hover:text-white border border-amber-500/30' });
         }
         break;
 
       case 'BAKIMDA':
       case 'TEKNISYENE_GERI_GONDERILDI':
-        // Teknisyen tamamla
-        if (isAdmin || item.bakimGorevlisiId === userId) {
-          actions.push({ type: 'complete', label: 'Tamamladım', icon: <CheckCircle2 size={14}/>, color: 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30' });
+        // Bakımı tamamla + stoktan düş: yalnızca işi üstüne alan teknisyen
+        if (isAdmin || (role === 'TEKNISYEN' && item.bakimGorevlisiId === userId)) {
+          actions.push({ type: 'complete', label: 'Bakımı Tamamla', icon: <CheckCircle2 size={14}/>, color: 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30' });
         }
         break;
 
       case 'ISTEK_SAHIBI_ONAY_BEKLIYOR':
-        // İstek sahibi kapat veya geri gönder
-        if (isAdmin || item.olusturanId === userId) {
-          actions.push({ type: 'confirm', label: 'Tamam, Kapatıldı', icon: <CheckCircle2 size={14}/>, color: 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30' });
+        // Tamamlanan işi onayla / geri gönder: yalnızca OPERATOR (talebi açan ya da aynı bölümdeki)
+        if (isAdmin || (role === 'OPERATOR' && (item.olusturanId === userId || sameDept))) {
+          actions.push({ type: 'confirm', label: 'Tamamlanan İşi Onayla', icon: <CheckCircle2 size={14}/>, color: 'bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white border border-emerald-500/30' });
           actions.push({ type: 'return',  label: 'Geri Gönder',      icon: <RotateCcw size={14}/>,   color: 'bg-orange-500/20 text-orange-400 hover:bg-orange-500 hover:text-white border border-orange-500/30' });
         }
         break;
@@ -211,6 +222,7 @@ const JobRequestsPage = () => {
     try {
       const endpointMap = {
         approve: `/work-requests/${job.id}/approve`,
+        take:    `/work-requests/${job.id}/take`,
         confirm: `/work-requests/${job.id}/confirm`,
         reject:  `/work-requests/${job.id}/reject`,
         return:  `/work-requests/${job.id}/reject`,  // "return" de reject endpoint'ini kullanır
@@ -411,6 +423,7 @@ const JobRequestsPage = () => {
   // ─── Aksiyon Modal Başlık / Renk ─────────────────────────────────────────
   const actionMeta = {
     approve: { title: 'İş İsteğini Onayla',         color: 'text-emerald-400', btn: 'bg-emerald-600 hover:bg-emerald-500' },
+    take:    { title: 'İşi Üstüne Al',               color: 'text-amber-500',   btn: 'bg-amber-600 hover:bg-amber-500' },
     reject:  { title: 'İş İsteğini Reddet',          color: 'text-rose-400',    btn: 'bg-rose-600 hover:bg-rose-500' },
     confirm: { title: 'İşi Kapat & Onayla',           color: 'text-cyan-400',    btn: 'bg-cyan-600 hover:bg-cyan-500' },
     return:  { title: 'Teknisyene Geri Gönder',       color: 'text-orange-400',  btn: 'bg-orange-600 hover:bg-orange-500' },

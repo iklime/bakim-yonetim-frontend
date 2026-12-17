@@ -4,6 +4,7 @@ import {
   RefreshCw, X, ChevronDown, Loader2, ChevronLeft, ChevronRight, Download, Edit, Trash2, History
 } from 'lucide-react';
 import axiosInstance from '../services/axiosInstance';
+import { useAuth } from '../context/AuthContext';
 
 const PAGE_SIZE = 20; // Her sayfada kaç kayıt gösterilecek
 
@@ -29,6 +30,13 @@ const StockListPage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [toast,       setToast]       = useState(null);
   const [editingId, setEditingId] = useState(null);
+  const [originalMiktar, setOriginalMiktar] = useState(null); // düzenlemeye başlarkenki stok
+
+  // Stoktan düşüm (miktarı azaltma) yalnızca TEKNISYEN ve ADMIN'e açık; SEF/YONETICI yalnızca ekleyebilir
+  const { user: currentUser } = useAuth();
+  const userRole = String(currentUser?.rol || currentUser?.role || '').replace(/^ROLE_/, '');
+  const canDecreaseStock = userRole === 'TEKNISYEN' || userRole === 'ADMIN';
+  const minMiktar = editingId && !canDecreaseStock && originalMiktar != null ? originalMiktar : 0;
   const [deletingId, setDeletingId] = useState(null);
   const [historyModal, setHistoryModal] = useState(null); // { item: {}, movements: [], loading: false }
 
@@ -155,6 +163,7 @@ const StockListPage = () => {
 
   const handleEditClick = (item) => {
     setEditingId(item.id);
+    setOriginalMiktar(item.miktar || 0);
     setFormData({
       parcaAdi: item.parcaAdi || '',
       parcaKodu: item.parcaKodu || '',
@@ -465,11 +474,14 @@ const StockListPage = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Mevcut Stok *</label>
-                  <input type="number" min="0" required
+                  <input type="number" min={minMiktar} required
                     value={formData.miktar}
                     onChange={(e) => setFormData(f => ({ ...f, miktar: e.target.value }))}
                     className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-slate-900 dark:text-white text-sm focus:outline-none focus:border-indigo-500"
                   />
+                  {minMiktar > 0 && (
+                    <p className="text-[11px] text-slate-500 mt-1">Stok azaltma yalnızca teknisyen tarafından yapılabilir.</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1.5">Kritik Eşik *</label>
